@@ -186,6 +186,15 @@ podman run --rm --privileged \
 - При каждом изменении `overlay/` и перед повторной публикацией в `out/repo/` обязательно поднимать версию или релиз (`build-config-rpm.sh <ver> <rel>`), а старый `.rpm` удалять из `out/rpms/`, иначе `apt-rpm` видит разный `BUILDTIME` у одинакового `version-release` и повторно предлагает обновление.
 - На AMD APU (Steam Deck) не использовать `pcie_aspm=powersupersave` (использовать `default` в `alt-power-profile`), чтобы избегать гашения экрана в 3D-нагрузке.
 
+Реализовано (17.12.2026):
+- собран и интегрирован `steamos-manager` (`packaging/steamos-manager.spec`) для TDP, профилей GPU и меню разработчика;
+- добавлены реальные хелперы без заглушек: `steamos-reset-tool`, `steamos-set-timezone`, `jupiter-biosupdate`, `trim-devices.sh`, `format-device.sh`;
+- добавлен `alt-add-to-steam` (Dolphin → Steam через CEF API `SharedJSContext` без перезапуска, fallback в `shortcuts.vdf`, `.cef-enable-remote-debugging`);
+- включены иконки `.exe` (`icoextract-thumbnailer` + `windowsexethumbnail` в `kdeglobals`) и русифицированный `fastfetch` с возрастом ОС, аптаймом и датой обновления;
+- добавлены оптимизации: `90-wifi-hardening`, `alt-fix-sleep-lag`, `99-alt-gaming.rules`, `alt-power-profile` (`default` ASPM), `60-nofile.conf` (`1048576`), `blacklist-watchdog.conf`, `50-size-limit.conf`, `40-hpet-permissions.rules`, `zswap.conf`;
+- настроена чистая загрузка и смена режимов: родной логотип BIOS (`UseFirmwareBackground=true`), `video=eDP-1:panel_orientation=right_side_up`, `alt-quiet-shutdown.service`, `no-retain-splash.conf`;
+- в `remaster-iso.sh` добавлен `apt-get dist-upgrade` перед установкой пакетов, в `INSTALL-PACKAGES.txt` добавлены 32-битные библиотеки Mesa, Vulkan и `i586-mangohud`.
+
 Открытые задачи:
 1. Добавить поддержку загрузчика `limine` со снимками BTRFS (при необходимости).
 2. Настроить подпись ядра для Secure Boot.
