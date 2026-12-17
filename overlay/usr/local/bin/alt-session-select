@@ -1,0 +1,59 @@
+#!/bin/sh
+# Переключение «игровой режим <-> рабочий стол» (аналог steamos-session-select).
+# Оба режима — сессии SDDM (Autologin + Relogin=true), переключение = смена
+# Session= в /etc/sddm.conf.d/autologin.conf + завершение текущей сессии.
+#   alt-session-select desktop     -> Plasma
+#   alt-session-select gamescope   -> gamescope + Steam Big Picture
+set -eu
+
+LOG=/var/log/alt-session-select.log
+
+if [ "$(id -u)" != 0 ]; then
+	exec sudo -n "$0" "$@"
+fi
+
+exec >>"$LOG" 2>&1
+echo "=== $(date '+%F %T') -> ${1:-} ==="
+
+CONF=/etc/sddm.conf.d/autologin.conf
+
+case "${1:-}" in
+	desktop|plasma)           SESSION=plasma.desktop ;;
+	gamescope|steam|gamemode) SESSION=gamescope-session-steam.desktop ;;
+	portproton|portprotonqt)  SESSION=gamescope-session-portprotonqt.desktop ;;
+	*) echo "usage: $0 [desktop|gamescope|portproton]"; exit 1 ;;
+esac
+
+echo "target: $SESSION"
+mkdir -p "$(dirname "$CONF")"
+if [ ! -f "$CONF" ]; then
+	TARGET_USER="$(awk -F: '$3>=1000 && $3<60000 {print $1; exit}' /etc/passwd 2>/dev/null || echo deck)"
+	printf '[Autologin]\nUser=%s\nRelogin=true\n' "$TARGET_USER" > "$CONF"
+fi
+sed -i "/^Session=/d;/^Relogin=/d" "$CONF"
+printf 'Session=%s\nRelogin=true\n' "$SESSION" >> "$CONF"
+if [ -f /etc/sddm.conf ]; then
+	sed -i '/^Session=/d;/^User=/d;/^Relogin=/d;/^\[Autologin\]/d' /etc/sddm.conf
+	[ -s /etc/sddm.conf ] || rm -f /etc/sddm.conf
+fi
+rm -f /etc/sddm.conf.d/*.rpmnew /etc/sddm.conf.d/*.rpmsave 2>/dev/null || true
+
+# Ручной выбор режима отменяет авто-переключение первого запуска
+rm -f /var/lib/alt-first-boot /var/lib/alt-first-boot-next 2>/dev/null || true
+
+# Гасим Steam/Proton/gamescope, чтобы не держали DRM и звук
+if pgrep -x steam >/dev/null 2>&1; then
+	pkill -TERM -x steam >/dev/null 2>&1 || true
+	sleep 0.2
+fi
+pkill -9 -f steamwebhelper >/dev/null 2>&1 || true
+pkill -9 -x mangoapp >/dev/null 2>&1 || true
+pkill -9 -f '/usr/bin/gamescope' >/dev/null 2>&1 || true
+pkill -9 -f '(wine|processid|\.exe)' >/dev/null 2>&1 || true
+
+# Переключаемся на чистый tty7 без getty/курсора, останавливаем SDDM и завершаем
+# пользовательскую сессию logind, чтобы не мелькали '_' и 'alt login'.
+TARGET_USER="$(awk -F= '/^User=/{print $2; exit}' "$CONF" 2>/dev/null || echo deck)"
+systemd-run --collect --unit=alt-session-switch --description="ALT Handheld: switch to $SESSION" \
+	/bin/sh -c "for vt in /dev/tty1 /dev/tty7; do setterm -cursor off <\"\$vt\" >\"\$vt\" 2>/dev/null || true; printf '\033[2J\033[H' >\"\$vt\" 2>/dev/null || true; done; dd if=/dev/zero of=/dev/fb0 bs=4096 count=1024 >/dev/null 2>&1 || true; chvt 7 2>/dev/null || true; systemctl stop sddm; loginctl terminate-user '$TARGET_USER' >/dev/null 2>&1 || true; dd if=/dev/zero of=/dev/fb0 bs=4096 count=1024 >/dev/null 2>&1 || true; sleep 0.3; systemctl start sddm" >/dev/null 2>&1 &
+echo "switched to $SESSION"

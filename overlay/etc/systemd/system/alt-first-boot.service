@@ -1,0 +1,12 @@
+[Unit]
+Description=ALT Handheld: first boot in desktop, then Steam Game Mode
+After=local-fs.target
+Before=sddm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/alt-first-boot
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

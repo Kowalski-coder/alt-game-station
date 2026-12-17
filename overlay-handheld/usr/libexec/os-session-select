@@ -1,0 +1,47 @@
+#!/usr/bin/bash
+# Переключение сессий ALT Handheld (аналог SteamOS/ChimeraOS).
+# Вызывается из /usr/bin/steamos-session-select (Steam -> «Переход к рабочему столу»)
+# или вручную: os-session-select [desktop|gamescope].
+set -u
+
+if [ "$(id -u)" != 0 ]; then
+	exec sudo -n "$0" "$@"
+fi
+
+LOG=/var/log/os-session-select.log
+exec >>"$LOG" 2>&1
+chmod 666 "$LOG" 2>/dev/null || true
+echo "=== $(date '+%F %T') -> ${1:-} ==="
+
+TARGET="${1:-desktop}"
+case "$TARGET" in
+	desktop|plasma)           MODE=plasma ;;
+	gamescope|steam|gamemode) MODE=gamescope ;;
+	*) echo "usage: $0 [desktop|gamescope]"; exit 1 ;;
+esac
+
+UID_DECK="$(id -u deck 2>/dev/null || echo 1000)"
+echo "target: $MODE"
+
+# 1. Погасить Steam/Proton и gamescope, освободить DRM-мастер
+runuser -u deck -- env XDG_RUNTIME_DIR="/run/user/$UID_DECK" steam -shutdown 2>/dev/null || true
+sleep 1
+pkill -9 -f steamwebhelper 2>/dev/null || true
+pkill -9 -f ubuntu12_32/steam 2>/dev/null || true
+pkill -9 -f '(wine|processid|\.exe)' 2>/dev/null || true
+pkill -9 -f '/usr/bin/gamescope' 2>/dev/null || true
+
+# 2. Запомнить выбор
+echo "$MODE" > /home/deck/.config/alt-session
+chown deck:deck /home/deck/.config/alt-session 2>/dev/null || true
+
+# 3. Поднять нужную сессию
+if [ "$MODE" = "plasma" ]; then
+	systemctl stop getty@tty1 2>/dev/null || true
+	systemctl start lightdm 2>/dev/null || true
+else
+	systemctl stop lightdm 2>/dev/null || true
+	sleep 1
+	systemctl restart getty@tty1 2>/dev/null || true
+fi
+echo "switched to: $MODE"

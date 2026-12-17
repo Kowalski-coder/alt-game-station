@@ -1,0 +1,21 @@
+[Background]
+Color=255,255,255
+
+[BackgroundFaint]
+Color=255,255,255
+
+[BackgroundIntense]
+Color=255,255,255
+
+[Foreground]
+Color=0,0,0
+
+[ForegroundFaint]
+Color=96,96,96
+
+[ForegroundIntense]
+Color=0,0,0
+
+[General]
+Description=ALT White
+Opacity=1

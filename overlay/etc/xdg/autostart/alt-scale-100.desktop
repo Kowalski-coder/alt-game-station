@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ALT 100% scale
+Comment=Force 100% scale on the internal panel
+Exec=/usr/local/bin/alt-scale-100
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-after=panel
+OnlyShowIn=KDE;

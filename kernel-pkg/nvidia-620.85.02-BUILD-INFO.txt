@@ -1,0 +1,48 @@
+NVIDIA open kernel modules 620.85.02 для ALT Handheld
+=====================================================
+
+Ядро:     7.3.8-cachyos-deckify-alt1 (kernel-image-cachyos-deckify-7.3.8-alt1)
+Драйвер:  kernel-source-nvidia-open-620.85.02-alt1 (Sisyphus, noarch)
+Сборка:   ALT Sisyphus, gcc 16.2.1 (20261111), 13.12.2026
+
+vermagic собранных модулей совпадает с ядром из образа:
+  7.3.8-cachyos-deckify-alt1 SMP preempt mod_unload
+
+Файлы (overlay/lib/modules/7.3.8-cachyos-deckify-alt1/updates/nvidia):
+  888f03d32ed57fd9371723d0d9fb587fce6b00c05f46d3cfcad2f3474187d911  nvidia-drm.ko
+  f4a5c2c77f7435a0d52b0e602c54060c16f8715a94afb0b7351c430e878b8b4a  nvidia.ko
+  d470bea26d2fb0addba7e7e21a1fe2e84f06912e14a3702f5e790966b6c13e9e  nvidia-modeset.ko
+  4f17a385947d41875103782955e8efdacf5ed7cb1251c35e55a3e05539933c42  nvidia-peermem.ko
+  c780605e0c3e87b4690cfc15c2fd8ffcc20d920d9c11763f7088aab78582d48a  nvidia-uvm.ko
+
+Как собрано
+-----------
+1. Исходник ядра: cachyos-7.3.8-1.tar.gz (github.com/CachyOS/linux),
+   патчи 0001-acpi-call.patch и 0001-handheld.patch (cachyos/kernel-patches/7.3).
+2. .config взят из готового образа: /boot/config-7.3.8-cachyos-deckify-alt1,
+   затем `make olddefconfig` и `make modules_prepare`.
+3. `make modules SYSSRC=<дерево> SYSOUT=<дерево> KERNEL_UNAME=7.3.8-cachyos-deckify-alt1`
+   в каталоге kernel-source-nvidia-open-620.85.02.
+
+Особенности сборки (важно для повторения)
+-----------------------------------------
+- CONFIG_MODVERSIONS в ядре выключен, поэтому CRC не проверяются.
+- Готового Module.symvers от сборки ядра нет. Чтобы conftest NVIDIA увидел
+  современные API (timer_delete_sync и т.п.), в дерево положен минимальный
+  Module.symvers из 18 реально экспортируемых символов, а сборка идёт с
+  KBUILD_MODPOST_WARN=1 — предупреждения об «undefined» при компоновке
+  ожидаемы и на загрузку не влияют (символы резолвит ядро по имени).
+- Это обходной путь. Правильный: пересобрать ядро и получить
+  kernel-headers-modules-cachyos-deckify с настоящим Module.symvers,
+  затем собирать nvidia-модули штатно (rpmbuild) без предупреждений.
+
+Ограничения
+-----------
+- 32-битных (i586) библиотек NVIDIA в Sisyphus нет: 32-битные игры под Proton
+  на NVIDIA работать не будут.
+- Модули не включены в initramfs: modeset поднимается после перехода на root
+  (systemd-modules-load). Ранняя заставка идёт через simpledrm.
+- nvidia-open поддерживает только Turing (RTX 20) и новее.
+- Ядро собрано с CONFIG_MODULE_SIG_ALL; внешние модули не подписаны.
+  Без Secure Boot это не мешает; при включённом Secure Boot ядро может
+  отказаться их грузить.

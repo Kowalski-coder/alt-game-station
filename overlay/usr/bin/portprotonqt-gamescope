@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+
+if command -v systemd-cat >/dev/null 2>&1; then
+	exec > >(systemd-cat -t portprotonqt-gamescope -p info) 2> >(systemd-cat -t portprotonqt-gamescope -p err)
+fi
+
+log() {
+	printf '%s\n' "$*"
+}
+
+gamescope_has_option() {
+	if (gamescope --help 2>&1 | grep -e "$1" > /dev/null); then
+		return 0
+	fi
+
+	return 1
+}
+
+# Source device quirks if exists
+if [ -f /usr/share/gamescope-session-plus/device-quirks ]; then
+	. /usr/share/gamescope-session-plus/device-quirks
+fi
+
+# Source user configuration from ~/.config/environment.d
+set -a
+for i in "${HOME}"/.config/environment.d/*.conf; do
+	[[ -f "${i}" ]] && . "${i}"
+done
+set +a
+
+# Gamescope parameters
+: "${OUTPUT_CONNECTOR:=*,eDP-1}"
+: "${XWAYLAND_COUNT:=2}"
+
+GAMESCOPE_PARAMS="--prefer-output $OUTPUT_CONNECTOR --xwayland-count $XWAYLAND_COUNT"
+
+# Check if NVK driver is in use
+if vulkaninfo 2>/dev/null | grep -i "driverName" | grep -q "NVK"; then
+	# Workaround for https://gitlab.freedesktop.org/mesa/mesa/-/issues/13478
+	BACKEND="sdl"
+	GAMESCOPE_PARAMS+=" -f"
+fi
+
+if [ -n "$SCREEN_WIDTH" ] && [ -n "$SCREEN_HEIGHT" ]; then
+	GAMESCOPE_PARAMS+=" -W $SCREEN_WIDTH -H $SCREEN_HEIGHT"
+fi
+
+if [ -n "$INTERNAL_WIDTH" ] && [ -n "$INTERNAL_HEIGHT" ] ; then
+	GAMESCOPE_PARAMS+=" -w $INTERNAL_WIDTH -h $INTERNAL_HEIGHT"
+fi
+
+if [ -n "$DRM_MODE" ] ; then
+	GAMESCOPE_PARAMS+=" --generate-drm-mode $DRM_MODE"
+fi
+
+if [ -n "$ORIENTATION" ] ; then
+	GAMESCOPE_PARAMS+=" --force-orientation $ORIENTATION"
+fi
+
+if [ -n "$ADAPTIVE_SYNC" ]; then
+	GAMESCOPE_PARAMS+=" --adaptive-sync"
+fi
+
+if [ -n "$PANEL_TYPE" ] && gamescope_has_option "--force-panel-type"; then
+	GAMESCOPE_PARAMS+=" --force-panel-type $PANEL_TYPE"
+fi
+
+if [ -n "$CUSTOM_REFRESH_RATES" ] && gamescope_has_option "--custom-refresh-rates"; then
+	GAMESCOPE_PARAMS+=" --custom-refresh-rates $CUSTOM_REFRESH_RATES"
+fi
+
+if [ -n "$USE_ROTATION_SHADER" ] && gamescope_has_option "--use-rotation-shader"; then
+	GAMESCOPE_PARAMS+=" --use-rotation-shader $USE_ROTATION_SHADER"
+fi
+
+if [ -n "$BACKEND" ] && gamescope_has_option "--backend"; then
+	GAMESCOPE_PARAMS+=" --backend $BACKEND"
+fi
+
+if [ -f "$CURSOR_FILE" ]; then
+	# Use specified cursor if file exists
+	GAMESCOPE_PARAMS+=" --cursor ${CURSOR_FILE}"
+fi
+
+# Prefer a specific Vulkan adapter if defined
+if [ -n "$VULKAN_ADAPTER" ]; then
+	GAMESCOPE_PARAMS+=" --prefer-vk-device $VULKAN_ADAPTER"
+fi
+
+if ! command -v gamescope >/dev/null 2>&1; then
+	log "gamescope binary not found"
+	exit 127
+fi
+
+if ! command -v portprotonqt >/dev/null 2>&1; then
+	log "portprotonqt binary not found"
+	exit 127
+fi
+
+MAX_RETRIES="${PPQT_AUTLOGIN_RETRIES:-3}"
+RETRY_DELAY="${PPQT_AUTLOGIN_RETRY_DELAY:-2}"
+QUICK_EXIT_SECONDS="${PPQT_AUTLOGIN_QUICK_EXIT_SECONDS:-20}"
+attempt=1
+ACTIVE_GAMESCOPE_PARAMS="$GAMESCOPE_PARAMS"
+SDL_FALLBACK_ENABLED=0
+
+while [ "$attempt" -le "$MAX_RETRIES" ]; do
+	log "starting gamescope session attempt $attempt/$MAX_RETRIES with params: $ACTIVE_GAMESCOPE_PARAMS"
+	start_ts="$(date +%s)"
+	gamescope $ACTIVE_GAMESCOPE_PARAMS -- env VK_LOADER_LAYERS_DISABLE=VK_LAYER_FROG_gamescope_wsi_x86_64 PORTPROTONQT_RETURN_TO_DESKTOP_SCRIPT=/usr/bin/portprotonqt-desktop-return portprotonqt --fullscreen --ppqtos
+	rc=$?
+	end_ts="$(date +%s)"
+	runtime=$((end_ts - start_ts))
+
+	if [ "$rc" -eq 0 ]; then
+		log "gamescope session exited cleanly, returning to desktop"
+		/usr/local/bin/alt-session-select desktop || true
+		exit 0
+	fi
+
+	if [ "$runtime" -lt "$QUICK_EXIT_SECONDS" ] && [ "$attempt" -lt "$MAX_RETRIES" ]; then
+		if [ "$SDL_FALLBACK_ENABLED" -eq 0 ] && gamescope_has_option "--backend" && [[ "$ACTIVE_GAMESCOPE_PARAMS" != *"--backend"* ]]; then
+			ACTIVE_GAMESCOPE_PARAMS+=" --backend sdl"
+			SDL_FALLBACK_ENABLED=1
+			log "enabled fallback backend: --backend sdl"
+		fi
+		log "gamescope exited too quickly (rc=$rc, runtime=${runtime}s), retrying in ${RETRY_DELAY}s"
+		sleep "$RETRY_DELAY"
+		attempt=$((attempt + 1))
+		continue
+	fi
+
+	log "gamescope failed (rc=$rc, runtime=${runtime}s), returning to desktop"
+	/usr/local/bin/alt-session-select desktop || true
+	exit "$rc"
+done

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Xsetup для ALT Linux SDDM: раскладка и поворот экрана Steam Deck в альбомную ориентацию
+[ -x /etc/X11/xinit/fixkeyboard ] && /etc/X11/xinit/fixkeyboard ||:
+if grep -qE 'Jupiter|Galileo' /sys/class/dmi/id/product_name 2>/dev/null; then
+    out=$(xrandr --query 2>/dev/null | awk '/ connected/ {print $1; exit}')
+    [ -n "$out" ] && xrandr --output "$out" --rotate right 2>/dev/null || true
+fi

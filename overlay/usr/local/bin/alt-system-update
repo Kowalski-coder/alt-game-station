@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Safe ALT Handheld system updater: creates BTRFS snapper snapshots around apt-get dist-upgrade.
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+	exec sudo "$0" "$@"
+fi
+
+PRE_ID=""
+if command -v snapper >/dev/null 2>&1 && snapper -c root list >/dev/null 2>&1; then
+	PRE_ID="$(snapper -c root create -t pre -p --description "alt-system-update $(date +%F_%H:%M)" || true)"
+	[ -n "$PRE_ID" ] && echo "==> Снимок BTRFS до обновления: #$PRE_ID"
+fi
+
+mkdir -p /var/cache/apt/archives/partial /var/lib/apt/lists/partial
+systemctl stop packagekit >/dev/null 2>&1 || true
+
+echo "==> Обновление индексов и пакетов..."
+apt-get update
+
+LATEST_KVER="$(apt-cache showpkg kernel-image-decky 2>/dev/null | sed -n 's/^kernel-image-decky#\([^@]*\)@.*/\1/p' | sort -V | tail -n1 || true)"
+CUR_KVER="$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' kernel-image-decky 2>/dev/null | sort -V | tail -n1 || true)"
+if [ -n "$LATEST_KVER" ] && [ "$LATEST_KVER" != "$CUR_KVER" ]; then
+	echo "==> Установка нового ядра decky: $LATEST_KVER (текущее: ${CUR_KVER:-нет})"
+	apt-get -y install "kernel-image-decky=$LATEST_KVER" "kernel-modules-drm-decky=$LATEST_KVER"
+fi
+
+if ! apt-get -y dist-upgrade; then
+	echo "ОШИБКА обновления!"
+	[ -n "$PRE_ID" ] && echo "Для отката используйте: sudo snapper -c root undochange ${PRE_ID}..0"
+	exit 1
+fi
+
+if [ -n "$PRE_ID" ]; then
+	POST_ID="$(snapper -c root create -t post --pre-number "$PRE_ID" -p --description "alt-system-update done" || true)"
+	[ -n "$POST_ID" ] && echo "==> Снимок BTRFS после обновления: #$POST_ID"
+fi
+
+if [ -x /usr/local/bin/alt-initrd-check ]; then
+	/usr/local/bin/alt-initrd-check || true
+fi
+
+echo "==> Обновление завершено. Если обновилось ядро, перезагрузите устройство."

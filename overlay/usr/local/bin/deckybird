@@ -1,0 +1,7 @@
+#!/bin/sh
+# Запуск DeckyBird (AppImage). Если FUSE недоступен — распаковка во временный каталог.
+APP=/opt/deckybird/DeckyBird.AppImage
+if "$APP" "$@" 2>/dev/null; then
+	exit 0
+fi
+exec "$APP" --appimage-extract-and-run "$@"

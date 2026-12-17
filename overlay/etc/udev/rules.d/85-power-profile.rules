@@ -1,0 +1,2 @@
+# Переключение профиля энергопотребления при подключении/отключении зарядки
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ACTION=="change", RUN+="/usr/local/bin/alt-power-profile"

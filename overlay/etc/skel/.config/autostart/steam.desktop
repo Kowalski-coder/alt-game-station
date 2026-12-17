@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Steam
+Exec=/usr/bin/steam -silent -cef-enable-debugging
+Icon=steam
+Terminal=false
+OnlyShowIn=KDE;
+X-GNOME-Autostart-enabled=true

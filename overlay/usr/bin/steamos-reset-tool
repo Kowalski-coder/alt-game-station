@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Реализация /usr/bin/steamos-reset-tool для ALT Game Station (вызывается из steamos-manager).
+# Поддерживает:
+#   factory-reset --reset-user-data  — сброс пользовательских настроек к эталону /etc/skel (игры в steamapps сохраняются)
+#   factory-reset --reset-os         — откат ОС на базовый снимок BTRFS (snapper)
+#   factory-reset --reset-all        — откат ОС + сброс пользовательских настроек
+set -euo pipefail
+
+MODE=""
+for arg in "$@"; do
+    case "$arg" in
+        --reset-all)       MODE="all" ;;
+        --reset-os)        MODE="os" ;;
+        --reset-user-data) MODE="user" ;;
+        --help|-h)
+            echo "Usage: $0 factory-reset [--reset-all|--reset-os|--reset-user-data]"
+            exit 0
+            ;;
+    esac
+done
+
+LOG="/var/log/steamos-reset-tool.log"
+[ "$(id -u)" -eq 0 ] && exec >>"$LOG" 2>&1
+echo "=== $(date '+%F %T') args: $* ==="
+
+[ -n "$MODE" ] || { echo "Unknown or missing reset mode: $*"; exit 2; }
+
+reset_os() {
+    if ! command -v snapper >/dev/null 2>&1 || ! snapper -c root list >/dev/null 2>&1; then
+        echo "snapper root config not found; skipping OS rollback"
+        return 1
+    fi
+    BASE_ID="$(snapper -c root --csvout list --columns number | awk -F, 'NR>1 && $1+0 > 0 {print $1; exit}')"
+    if [ -z "$BASE_ID" ]; then
+        echo "No baseline BTRFS snapshot found"
+        return 1
+    fi
+    echo "Rolling back root filesystem to snapshot #$BASE_ID..."
+    snapper -c root rollback "$BASE_ID" || snapper -c root undochange "${BASE_ID}..0"
+}
+
+reset_user_data() {
+    TARGET_USER="$(awk -F: '$3>=1000 && $3<60000 {print $1; exit}' /etc/passwd 2>/dev/null || echo deck)"
+    TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+    [ -n "$TARGET_HOME" ] && [ -d "$TARGET_HOME" ] || return 1
+
+    echo "Resetting user settings for $TARGET_USER ($TARGET_HOME)..."
+    rm -rf \
+        "$TARGET_HOME/.local/share/Steam/userdata" \
+        "$TARGET_HOME/.local/share/Steam/config" \
+        "$TARGET_HOME/.local/share/Steam/logs" \
+        "$TARGET_HOME/.config/PortProtonQt.conf" \
+        "$TARGET_HOME/.config/kwinrc" \
+        "$TARGET_HOME/.config/gamescope"
+
+    if [ -d /etc/skel ]; then
+        cp -a /etc/skel/. "$TARGET_HOME/" 2>/dev/null || true
+    fi
+    chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME"
+}
+
+case "$MODE" in
+    os)
+        reset_os
+        ;;
+    user)
+        reset_user_data
+        ;;
+    all)
+        reset_os || true
+        reset_user_data
+        ;;
+esac
+
+sync
+echo "Factory reset ($MODE) completed."
+exit 0

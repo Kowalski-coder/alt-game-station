@@ -1,0 +1,32 @@
+# Правила приоритетов процессов для игр и портативных консолей (по мотивам cachyos-ananicy-rules)
+
+# Композитор и Xwayland
+{ "name": "gamescope", "nice": -5, "ioclass": "best-effort", "ionice": 2 }
+{ "name": "gamescope-wl", "nice": -5, "ioclass": "best-effort", "ionice": 2 }
+{ "name": "Xwayland", "nice": -3, "ioclass": "best-effort", "ionice": 3 }
+
+# Ввод и управление консолью
+{ "name": "inputplumber", "nice": -5, "ioclass": "best-effort", "ionice": 1 }
+{ "name": "steamos-manager", "nice": -5, "ioclass": "best-effort", "ionice": 1 }
+
+# Аудио (снижение треска и задержек)
+{ "name": "pipewire", "nice": -11, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "pipewire-pulse", "nice": -11, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "wireplumber", "nice": -11, "ioclass": "best-effort", "ionice": 0 }
+
+# Игры, Wine, Proton, PortProton
+{ "name": "wine-preloader", "nice": -4, "ioclass": "best-effort", "ionice": 2 }
+{ "name": "wine64-preloader", "nice": -4, "ioclass": "best-effort", "ionice": 2 }
+{ "name": "wineserver", "nice": -4, "ioclass": "best-effort", "ionice": 2 }
+{ "name": "proton", "nice": -4, "ioclass": "best-effort", "ionice": 2 }
+{ "name": "portproton", "nice": -4, "ioclass": "best-effort", "ionice": 2 }
+
+# Steam (браузер оверлея с пониженным приоритетом, чтобы не фризил игры)
+{ "name": "steam", "nice": 0, "ioclass": "best-effort", "ionice": 4 }
+{ "name": "steamwebhelper", "nice": 5, "ioclass": "idle" }
+
+# Фоновые обновления и обслуживание
+{ "name": "apt-get", "nice": 15, "ioclass": "idle" }
+{ "name": "rpm", "nice": 15, "ioclass": "idle" }
+{ "name": "flatpak", "nice": 15, "ioclass": "idle" }
+{ "name": "btrfs", "nice": 15, "ioclass": "idle" }

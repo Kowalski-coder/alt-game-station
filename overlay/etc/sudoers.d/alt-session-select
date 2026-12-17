@@ -1,0 +1,10 @@
+# live-сессия: переключение игровой режим <-> рабочий стол без пароля
+deck ALL=(ALL) NOPASSWD: /usr/local/bin/alt-session-select, /usr/local/bin/alt-session-boot, /usr/local/bin/alt-system-update, /usr/bin/steamos-update, /usr/local/bin/alt-launch-calamares
+deck ALL=(ALL) NOPASSWD: /usr/bin/systemctl start sddm, /usr/bin/systemctl stop sddm, /usr/bin/systemctl restart sddm
+deck ALL=(ALL) NOPASSWD: /usr/bin/systemctl start getty@tty1, /usr/bin/systemctl stop getty@tty1
+altlinux ALL=(ALL) NOPASSWD: /usr/local/bin/alt-session-select, /usr/local/bin/alt-session-boot, /usr/local/bin/alt-system-update, /usr/bin/steamos-update, /usr/local/bin/alt-launch-calamares
+altlinux ALL=(ALL) NOPASSWD: /usr/bin/systemctl start sddm, /usr/bin/systemctl stop sddm, /usr/bin/systemctl restart sddm
+altlinux ALL=(ALL) NOPASSWD: /usr/bin/systemctl start getty@tty1, /usr/bin/systemctl stop getty@tty1
+%wheel ALL=(ALL) NOPASSWD: /usr/local/bin/alt-session-select, /usr/local/bin/alt-session-boot, /usr/local/bin/alt-system-update, /usr/bin/steamos-update, /usr/local/bin/alt-launch-calamares
+%wheel ALL=(ALL) NOPASSWD: /usr/bin/systemctl start sddm, /usr/bin/systemctl stop sddm, /usr/bin/systemctl restart sddm
+%wheel ALL=(ALL) NOPASSWD: /usr/bin/systemctl start getty@tty1, /usr/bin/systemctl stop getty@tty1

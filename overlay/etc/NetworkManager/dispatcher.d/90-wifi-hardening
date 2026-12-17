@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Отключает Wi-Fi power_save и при необходимости подбирает оптимальный MTU при подключении.
+set -u
+
+IFACE="${1:-}"
+STATE="${2:-}"
+
+[[ "$STATE" == "up" ]] || exit 0
+[[ -n "$IFACE" && -d "/sys/class/net/$IFACE/wireless" ]] || exit 0
+
+IW_BIN="$(command -v iw || echo /usr/sbin/iw)"
+if [[ -x "$IW_BIN" ]]; then
+    "$IW_BIN" dev "$IFACE" set power_save off >/dev/null 2>&1 || true
+fi
+
+GATEWAY="$(ip route show default dev "$IFACE" 2>/dev/null | awk '{print $3; exit}')"
+[[ -n "$GATEWAY" ]] || exit 0
+
+for mtu in 1500 1480 1460 1440 1420 1400; do
+    payload=$((mtu - 28))
+    if ping -c 1 -W 1 -M do -s "$payload" "$GATEWAY" >/dev/null 2>&1; then
+        ip link set "$IFACE" mtu "$mtu" >/dev/null 2>&1 || true
+        break
+    fi
+done

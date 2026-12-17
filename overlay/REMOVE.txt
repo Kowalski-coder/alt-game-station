@@ -1,0 +1,16 @@
+# Файлы, которые удаляются из корня образа после копирования overlay.
+# Старый alterator-установщик: ярлык на рабочем столе копирует profile.d.
+etc/profile.d/zdg-user-dirs-install.sh
+usr/share/applications/install2.desktop
+# Путаница в live-сессии: переключатели режимов уводим из рабочего стола
+# в меню приложений (см. overlay/usr/share/applications/alt-game-mode.desktop)
+etc/skel/Desktop/game-mode.desktop
+etc/skel/Desktop/return-to-desktop.desktop
+home/deck/Desktop/game-mode.desktop
+home/deck/Desktop/return-to-desktop.desktop
+
+# Мусор от ручной установки ядра в прошлой сборке (207 МБ)
+tmp/kernel-image-cachyos-deckify-7.3.8-alt1.x86_64.rpm
+
+# Автологин в консоль tty1 из базового образа конфликтует с SDDM
+etc/systemd/system/getty@tty1.service.d/autologin.conf

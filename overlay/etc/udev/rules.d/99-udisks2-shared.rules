@@ -1,0 +1,2 @@
+# Монтировать съёмные диски и SD-карты в /run/media/<label> (как в SteamOS / Bazzite)
+ENV{ID_FS_USAGE}=="filesystem", ENV{UDISKS_FILESYSTEM_SHARED}="1"

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Encoding=UTF-8
+Name=PortProtonQt
+Comment=PortProtonQt Session
+Exec=portprotonqt-gamescope
+Type=Application
+DesktopNames=gamescope

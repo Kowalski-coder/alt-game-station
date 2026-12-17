@@ -1,0 +1,33 @@
+#!/bin/sh
+# Первый запуск установленной системы — рабочий стол, со второго — Game Mode.
+# Вызывается alt-first-boot.service до sddm. Использует два маркера:
+#   /var/lib/alt-first-boot       — ещё не было ни одной загрузки;
+#   /var/lib/alt-first-boot-next  — рабочий стол уже показан, следующий boot — Game Mode.
+# Ручной alt-session-select удаляет оба маркера и выигрывает у автоматики.
+set -u
+
+CONF="${ALT_FIRSTBOOT_CONF:-/etc/sddm.conf.d/autologin.conf}"
+STATE="${ALT_FIRSTBOOT_STATE:-/var/lib}"
+STAGE1="$STATE/alt-first-boot"
+STAGE2="$STATE/alt-first-boot-next"
+
+set_session() {
+	mkdir -p "$(dirname "$CONF")" 2>/dev/null || true
+	if [ ! -f "$CONF" ]; then
+		printf '[Autologin]\nUser=deck\nRelogin=true\n' > "$CONF"
+	fi
+	sed -i "/^Session=/d" "$CONF" 2>/dev/null || true
+	printf 'Session=%s\n' "$1" >> "$CONF"
+}
+
+if [ -e "$STAGE1" ]; then
+	# Первая загрузка: рабочий стол и подготовка Game Mode на следующий boot
+	set_session plasma.desktop
+	mv -f "$STAGE1" "$STAGE2"
+elif [ -e "$STAGE2" ]; then
+	# Вторая загрузка: включаем Game Mode и больше не вмешиваемся
+	set_session gamescope-session-steam.desktop
+	rm -f "$STAGE2"
+fi
+
+exit 0

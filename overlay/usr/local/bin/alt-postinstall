@@ -1,0 +1,181 @@
+#!/bin/sh
+# Пост-установка ALT Handheld: снапшоты btrfs и zram.
+# Вызывается calamares (модуль shellprocess) внутри установленной системы.
+set -u
+
+LOG=/var/log/alt-postinstall.log
+
+{
+	echo "=== $(date '+%F %T') ==="
+
+	if command -v snapper >/dev/null 2>&1; then
+		if ! snapper --no-dbus -c root list >/dev/null 2>&1; then
+			[ -d /.snapshots ] && [ ! -f /etc/snapper/configs/root ] && { btrfs subvolume delete /.snapshots 2>/dev/null || rmdir /.snapshots 2>/dev/null || true; }
+			snapper --no-dbus -c root create-config / || true
+		fi
+		snapper --no-dbus -c root set-config TIMELINE_CREATE="yes" TIMELINE_LIMIT_HOURLY=6 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=4 TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 2>/dev/null || true
+		systemctl enable snapper-timeline.timer snapper-cleanup.timer 2>/dev/null || true
+		snapper --no-dbus -c root create --description "Fresh install" --cleanup-algorithm number 2>/dev/null || true
+	fi
+
+	# zram: половина ОЗУ под swap, как на портативках
+	printf '[zram0]\nzram-size = min(ram / 2, 8192)\ncompression-algorithm = zstd\n' \
+		> /etc/systemd/zram-generator.conf
+
+	# livecd-пользователь в установленной системе не нужен
+	systemctl disable livecd-user 2>/dev/null || true
+
+	# Язык системы и часовой пояс (по умолчанию русский, Москва)
+	printf 'LANG=ru_RU.UTF-8\n' > /etc/locale.conf
+	mkdir -p /etc/sysconfig && printf 'LANG=ru_RU.UTF-8\n' > /etc/sysconfig/i18n
+	ln -sf /usr/share/zoneinfo/Europe/Moscow /etc/localtime
+	printf 'Europe/Moscow\n' > /etc/timezone
+
+	# Имя хоста по умолчанию: deck@alt
+	printf 'alt\n' > /etc/hostname
+	if grep -q '^127\.0\.1\.1' /etc/hosts; then
+		sed -i 's/^127\.0\.1\.1.*/127.0.1.1 alt/' /etc/hosts
+	else
+		printf '127.0.1.1 alt\n' >> /etc/hosts
+	fi
+
+	# Первый запуск — рабочий стол, со второго — Game Mode.
+	# Маркер обрабатывает alt-first-boot.service до запуска sddm.
+	AUTOLOGIN=/etc/sddm.conf.d/autologin.conf
+	TARGET_USER="$(awk -F: '$3>=1000 && $3<60000 {print $1; exit}' /etc/passwd 2>/dev/null || echo deck)"
+	mkdir -p "$(dirname "$AUTOLOGIN")"
+	printf '[Autologin]\nUser=%s\nSession=plasma.desktop\nRelogin=true\n' "$TARGET_USER" > "$AUTOLOGIN"
+	mkdir -p /var/lib
+	touch /var/lib/alt-first-boot
+	rm -f /var/lib/alt-first-boot-next
+
+	# Раскладка клавиатуры: ru первой, переключение по Alt+Shift
+	mkdir -p /etc/X11/xorg.conf.d
+	cat > /etc/X11/xorg.conf.d/00-keyboard.conf <<'KBD'
+Section "InputClass"
+    Identifier "system-keyboard"
+    MatchIsKeyboard "on"
+    Option "XkbLayout" "ru,us"
+    Option "XkbOptions" "grp:alt_shift_toggle"
+EndSection
+KBD
+
+	# Страховка fstab для BTRFS-субтомов @ и @home (если Calamares не записал /home)
+	if [ -f /etc/fstab ] && ! grep -qE '[[:space:]]/home[[:space:]]' /etc/fstab; then
+		ROOT_LINE="$(grep -E '[[:space:]]/[[:space:]]+btrfs[[:space:]]' /etc/fstab | head -n1 || true)"
+		if [ -n "$ROOT_LINE" ]; then
+			ROOT_DEV="$(printf '%s\n' "$ROOT_LINE" | awk '{print $1}')"
+			sed -i '/[[:space:]]\/[[:space:]]\+btrfs[[:space:]]/s/btrfs[[:space:]]\+/btrfs   subvol=\/@,/' /etc/fstab
+			sed -i 's/subvol=\/@,subvol=/subvol=/' /etc/fstab
+			printf '%s /home btrfs subvol=/@home,noatime,compress=zstd:1 0 0\n' "$ROOT_DEV" >> /etc/fstab
+		fi
+	fi
+
+	# Уникальный machine-id (если модуль machineid не сработал, иначе падает dbus-broker)
+	if [ ! -s /etc/machine-id ] && command -v systemd-machine-id-setup >/dev/null 2>&1; then
+		systemd-machine-id-setup || true
+	fi
+
+	# Генерация initrd внутри уже установленного корня (на реальном NVMe/BTRFS)
+	INITRD_FUNCS=/usr/share/make-initrd/features/runtime/data/etc/rc.d/init.d/functions
+	if [ -f "$INITRD_FUNCS" ] && ! sed -n '/^echo_failure()/,/^}/p' "$INITRD_FUNCS" 2>/dev/null | grep -q 'is_quiet'; then
+		sed -i '/^echo_failure()/,/^}/s/^\t__SERVICE_STATUS=failure$/\t__SERVICE_STATUS=failure\n\t! is_quiet || return 1/' "$INITRD_FUNCS" || true
+	fi
+	# Убираем вертикальный логотип ALT из Plymouth, оставляя родной логотип из BIOS (BGRT)
+	if [ -f /etc/plymouth/plymouthd.conf ]; then
+		sed -i 's/^Theme=.*/Theme=bgrt-alt/' /etc/plymouth/plymouthd.conf || true
+	fi
+	if [ -f /usr/share/plymouth/themes/bgrt-alt/bgrt-alt.plymouth ]; then
+		sed -i -e 's/^UseFirmwareBackground=.*/UseFirmwareBackground=true/' -e 's/^VerticalAlignment=.*/VerticalAlignment=.8/' /usr/share/plymouth/themes/bgrt-alt/bgrt-alt.plymouth || true
+	fi
+	for pimg in /usr/share/plymouth/themes/bgrt-alt/watermark.png /usr/share/plymouth/themes/bgrt-alt/bgrt-fallback.png; do
+		if [ -f "$pimg" ]; then
+			printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=' | base64 -d > "$pimg" 2>/dev/null || true
+		fi
+	done
+	if command -v make-initrd >/dev/null 2>&1; then
+		KVER="$(ls -1 /lib/modules 2>/dev/null | grep -E '^[0-9]' | head -n1 || true)"
+		if [ -n "$KVER" ]; then
+			make-initrd -k "$KVER"
+		fi
+	fi
+
+	# Скрываем меню GRUB (как в SteamOS) и задаём имя и параметры ядра.
+	# В ALT Linux grub-mkconfig читает /etc/sysconfig/grub2 (/etc/default/grub — симлинк,
+	# который sed -i иначе разрывает).
+	GRUB_CFG=/etc/sysconfig/grub2
+	[ -f "$GRUB_CFG" ] || GRUB_CFG=/etc/default/grub
+	if [ -f "$GRUB_CFG" ]; then
+		sed -i \
+			-e '/^GRUB_TIMEOUT=/d' \
+			-e '/^GRUB_TIMEOUT_STYLE=/d' \
+			-e '/^GRUB_RECORDFAIL_TIMEOUT=/d' \
+			-e '/^GRUB_DEFAULT=/d' \
+			-e '/^GRUB_SAVEDEFAULT=/d' \
+			-e '/^GRUB_DISTRIBUTOR=/d' \
+			-e '/^GRUB_CMDLINE_LINUX_DEFAULT=/d' \
+			"$GRUB_CFG"
+		cat >> "$GRUB_CFG" <<'GRUBEOF'
+GRUB_DEFAULT=0
+GRUB_SAVEDEFAULT=false
+GRUB_TIMEOUT=0
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_RECORDFAIL_TIMEOUT=0
+GRUB_DISTRIBUTOR="ALT Game Station"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=3 amd_iommu=off fbcon=rotate:1 video=eDP-1:panel_orientation=right_side_up vt.global_cursor_default=0"
+GRUBEOF
+	fi
+
+	# Каталоги apt для работы Discover (PackageKit) и alt-system-update
+	mkdir -p /var/cache/apt/archives/partial /var/lib/apt/lists/partial
+
+	# Подключаем Flathub для Discover (если есть интернет при установке)
+	if command -v flatpak >/dev/null 2>&1; then
+		flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
+	fi
+
+	# Очистка livecd-хвостов в установленной системе
+	# Удаляем их пакетно (а не файлами), чтобы обновление ALT не вернуло их назад.
+	for pkg in calamares installer-common-desktop; do
+		rpm -q "$pkg" >/dev/null 2>&1 && rpm -e --nodeps "$pkg" 2>/dev/null || true
+	done
+	systemctl mask systemd-udev-settle.service >/dev/null 2>&1 || true
+	systemctl enable fstrim.timer >/dev/null 2>&1 || true
+	rm -f /etc/skel/Desktop/install.desktop /home/*/Desktop/install.desktop 2>/dev/null || true
+	for desk in return-to-gamemode.desktop return-to-portprotonqt.desktop; do
+		if [ -f "/etc/skel/Desktop/$desk" ] && [ -d "/home/$TARGET_USER/Desktop" ]; then
+			cp -f "/etc/skel/Desktop/$desk" "/home/$TARGET_USER/Desktop/"
+			chmod 0755 "/home/$TARGET_USER/Desktop/$desk"
+			chown "$TARGET_USER:$TARGET_USER" "/home/$TARGET_USER/Desktop/$desk" 2>/dev/null || true
+		fi
+	done
+	if [ -f /etc/skel/.config/autostart/steam.desktop ] && [ -d "/home/$TARGET_USER" ]; then
+		mkdir -p "/home/$TARGET_USER/.config/autostart"
+		cp -f /etc/skel/.config/autostart/steam.desktop "/home/$TARGET_USER/.config/autostart/"
+		chown -R "$TARGET_USER:$TARGET_USER" "/home/$TARGET_USER/.config/autostart" 2>/dev/null || true
+	fi
+	mkdir -p /etc/skel/.local/share/Steam
+	touch /etc/skel/.local/share/Steam/.cef-enable-remote-debugging
+	if [ -d "/home/$TARGET_USER" ]; then
+		mkdir -p "/home/$TARGET_USER/.local/share/Steam"
+		touch "/home/$TARGET_USER/.local/share/Steam/.cef-enable-remote-debugging"
+		chown -R "$TARGET_USER:$TARGET_USER" "/home/$TARGET_USER/.local/share/Steam/.cef-enable-remote-debugging" 2>/dev/null || true
+	fi
+	if [ -f /etc/skel/.config/PortProtonQt.conf ] && [ -d "/home/$TARGET_USER" ]; then
+		mkdir -p "/home/$TARGET_USER/.config" "/home/$TARGET_USER/PortProtonQt"
+		sed "s|/home/deck/|/home/$TARGET_USER/|g" /etc/skel/.config/PortProtonQt.conf > "/home/$TARGET_USER/.config/PortProtonQt.conf"
+		chown -R "$TARGET_USER:$TARGET_USER" "/home/$TARGET_USER/.config/PortProtonQt.conf" "/home/$TARGET_USER/PortProtonQt" 2>/dev/null || true
+	fi
+	if [ -f /etc/skel/.config/fastfetch/config.jsonc ] && [ -d "/home/$TARGET_USER" ]; then
+		mkdir -p "/home/$TARGET_USER/.config/fastfetch"
+		cp -f /etc/skel/.config/fastfetch/config.jsonc "/home/$TARGET_USER/.config/fastfetch/config.jsonc"
+		chown -R "$TARGET_USER:$TARGET_USER" "/home/$TARGET_USER/.config/fastfetch" 2>/dev/null || true
+	fi
+	if [ -f /etc/skel/.config/konsolerc ] && [ -d "/home/$TARGET_USER" ]; then
+		mkdir -p "/home/$TARGET_USER/.config" "/home/$TARGET_USER/.local/share/konsole"
+		cp -f /etc/skel/.config/konsolerc "/home/$TARGET_USER/.config/konsolerc"
+		cp -f /etc/skel/.local/share/konsole/* "/home/$TARGET_USER/.local/share/konsole/" 2>/dev/null || true
+		chown "$TARGET_USER:$TARGET_USER" "/home/$TARGET_USER/.config/konsolerc" 2>/dev/null || true
+		chown -R "$TARGET_USER:$TARGET_USER" "/home/$TARGET_USER/.local/share/konsole" 2>/dev/null || true
+	fi
+} >>"$LOG" 2>&1

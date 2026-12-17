@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Return to Gaming Mode
+Name[ru]=Вернуться в игровой режим
+Comment=Switch to Steam Big Picture Game Mode
+Comment[ru]=Переключиться в игровой режим Steam
+Exec=/usr/local/bin/alt-session-select gamescope
+Icon=steamdeck-gaming-return
+Terminal=false
+Categories=Game;System;

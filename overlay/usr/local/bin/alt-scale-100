@@ -1,0 +1,16 @@
+#!/bin/sh
+# KWin on Steam Deck OLED может игнорировать сохранённый масштаб вывода:
+# EDID панели OLED не совпадает с записью в kwinoutputconfig.json, и KWin
+# выбирает 135%. Принудительно ставим 100% на встроенной панели после старта.
+i=0
+while [ "$i" -lt 15 ]; do
+	listing=$(kscreen-doctor -o 2>/dev/null)
+	for out in eDP-1 eDP; do
+		if printf '%s\n' "$listing" | grep -q "Output: .* $out"; then
+			kscreen-doctor "output.$out.scale.1" >/dev/null 2>&1 && exit 0
+		fi
+	done
+	i=$((i + 1))
+	sleep 1
+done
+exit 0

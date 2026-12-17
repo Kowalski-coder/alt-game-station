@@ -1,0 +1,9 @@
+[Unit]
+Description=Clear VT and framebuffer before reboot/poweroff
+DefaultDependencies=no
+After=sddm.service display-manager.service
+Before=shutdown.target reboot.target poweroff.target halt.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for vt in /dev/tty1 /dev/tty7; do setterm -cursor off <"$vt" >"$vt" 2>/dev/null || true; printf "\033[2J\033[H" >"$vt" 2>/dev/null || true; done; dd if=/dev/zero of=/dev/fb0 bs=4096 count=1024 >/dev/null 2>&1 || true'

@@ -1,0 +1,11 @@
+# Ассоциации по умолчанию для ALT Handheld.
+# .exe/.dll (PE-файлы) открываются PortProton Qt:
+# desktop-файл ru.linux_gaming.PortProtonQt.desktop ставится пакетом portprotonqt.
+# Пользовательские ~/.config/mimeapps.list имеют приоритет выше этого файла.
+[Default Applications]
+application/vnd.microsoft.portable-executable=ru.linux_gaming.PortProtonQt.desktop
+application/x-msdownload=ru.linux_gaming.PortProtonQt.desktop
+application/x-ms-dos-executable=ru.linux_gaming.PortProtonQt.desktop
+application/x-ms-dos-exec=ru.linux_gaming.PortProtonQt.desktop
+application/x-msdos-program=ru.linux_gaming.PortProtonQt.desktop
+application/x-dosexec=ru.linux_gaming.PortProtonQt.desktop

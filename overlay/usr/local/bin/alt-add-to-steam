@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Добавляет .desktop, .exe, AppImage или скрипт в Steam через CEF API или shortcuts.vdf."""
+
+import base64
+import configparser
+import hashlib
+import json
+import os
+import shlex
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import vdf
+
+
+def parse_desktop(path: Path) -> tuple[str, str, str, str, str]:
+    """Разбирает .desktop-файл и возвращает (имя, exe, рабочая_папка, иконка, параметры)."""
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.read(path, encoding="utf-8")
+    sec = cp["Desktop Entry"] if "Desktop Entry" in cp else {}
+    name = sec.get("Name", path.stem)
+    raw_exec = sec.get("Exec", str(path))
+    parts = [p for p in shlex.split(raw_exec) if not p.startswith("%")]
+    exe = parts[0] if parts else str(path)
+    launch_opts = shlex.join(parts[1:]) if len(parts) > 1 else ""
+    start_dir = sec.get("Path") or str(Path(exe).parent if "/" in exe else Path.home())
+    icon = sec.get("Icon", "")
+    return name, exe, start_dir, icon, launch_opts
+
+
+def extract_exe_icon(target: Path) -> str:
+    """Извлекает иконку из .exe в пользовательский каталог иконок."""
+    if target.suffix.lower() != ".exe" or not shutil.which("icoextract"):
+        return ""
+    icons_dir = Path.home() / ".local" / "share" / "icons"
+    icons_dir.mkdir(parents=True, exist_ok=True)
+    h = hashlib.sha1(str(target).encode()).hexdigest()[:12]
+    ico = icons_dir / f"steam-nonsteam-{h}.ico"
+    res = subprocess.run(["icoextract", str(target), str(ico)], capture_output=True)
+    return str(ico) if res.returncode == 0 and ico.exists() and ico.stat().st_size > 0 else ""
+
+
+def _ws_send(sock: socket.socket, text: str) -> None:
+    """Отправляет текстовый WebSocket-фрейм (RFC 6455)."""
+    payload = text.encode("utf-8")
+    mask = os.urandom(4)
+    header = bytearray([0x81])
+    n = len(payload)
+    if n < 126:
+        header.append(0x80 | n)
+    elif n < 65536:
+        header.append(0x80 | 126)
+        header.extend(struct.pack("!H", n))
+    else:
+        header.append(0x80 | 127)
+        header.extend(struct.pack("!Q", n))
+    header.extend(mask)
+    masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+    sock.sendall(bytes(header) + masked)
+
+
+def _ws_recv(sock: socket.socket) -> str:
+    """Читает следующий текстовый или бинарный WebSocket-фрейм."""
+    def exact(k: int) -> bytes:
+        buf = bytearray()
+        while len(buf) < k:
+            chunk = sock.recv(k - len(buf))
+            if not chunk:
+                raise EOFError("WebSocket closed")
+            buf.extend(chunk)
+        return bytes(buf)
+
+    while True:
+        b1, b2 = exact(2)
+        opcode = b1 & 0x0F
+        length = b2 & 0x7F
+        if length == 126:
+            length = struct.unpack("!H", exact(2))[0]
+        elif length == 127:
+            length = struct.unpack("!Q", exact(8))[0]
+        if b2 & 0x80:
+            mask = exact(4)
+            raw = exact(length)
+            data = bytes(b ^ mask[i % 4] for i, b in enumerate(raw))
+        else:
+            data = exact(length)
+        if opcode == 0x8:
+            raise EOFError("WebSocket close frame")
+        if opcode == 0x9:
+            continue
+        if opcode in (0x1, 0x2):
+            return data.decode("utf-8", errors="replace")
+
+
+def _find_cef_ws_url() -> str | None:
+    """Ищет SharedJSContext в открытых CEF-портах Steam."""
+    env_port = os.environ.get("ALT_STEAM_CEF_PORT", "").strip()
+    if env_port == "0":
+        return None
+    ports = [int(env_port)] if env_port.isdigit() else [8080, 8090]
+    for port in ports:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=2) as resp:
+                targets = json.loads(resp.read().decode("utf-8"))
+            ws_url = next(
+                (t.get("webSocketDebuggerUrl") for t in targets if t.get("title") == "SharedJSContext"),
+                None,
+            )
+            if ws_url:
+                return ws_url
+        except Exception:
+            continue
+    return None
+
+
+def add_via_cef(name: str, exe: str, start_dir: str, icon: str, launch_opts: str) -> int | None:
+    """Добавляет ярлык через живой Steam CEF API без перезапуска клиента."""
+    ws_url = _find_cef_ws_url()
+    if not ws_url:
+        return None
+
+    parsed = urllib.parse.urlparse(ws_url)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or 8080
+    path = parsed.path or "/"
+
+    js = f"""(async () => {{
+      if (!window.SteamClient?.Apps?.AddShortcut) return {{ ok: false, error: 'no_api' }};
+      const raw = await window.SteamClient.Apps.AddShortcut(
+        {json.dumps(name)},
+        {json.dumps(exe)},
+        {json.dumps(start_dir)},
+        {json.dumps(launch_opts)}
+      );
+      if (typeof raw !== 'number' || raw === 0) return {{ ok: false, error: 'add_failed' }};
+      const appid = raw >>> 0;
+      await window.SteamClient.Apps.SetShortcutName(appid, {json.dumps(name)});
+      if ({json.dumps(start_dir)}) await window.SteamClient.Apps.SetShortcutStartDir(appid, {json.dumps(start_dir)});
+      if ({json.dumps(icon)}) await window.SteamClient.Apps.SetShortcutIcon(appid, {json.dumps(icon)});
+      if ({json.dumps(launch_opts)}) await window.SteamClient.Apps.SetShortcutLaunchOptions(appid, {json.dumps(launch_opts)});
+      return {{ ok: true, appid }};
+    }})()"""
+
+    key = base64.b64encode(os.urandom(16)).decode("ascii")
+    req = (
+        f"GET {path} HTTP/1.1\r\n"
+        f"Host: {host}:{port}\r\n"
+        "Upgrade: websocket\r\n"
+        "Connection: Upgrade\r\n"
+        f"Sec-WebSocket-Key: {key}\r\n"
+        "Sec-WebSocket-Version: 13\r\n\r\n"
+    ).encode("ascii")
+
+    try:
+        with socket.create_connection((host, port), timeout=5) as sock:
+            sock.sendall(req)
+            buf = b""
+            while b"\r\n\r\n" not in buf:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    return None
+                buf += chunk
+            if b"101 " not in buf.split(b"\r\n", 1)[0]:
+                return None
+
+            msg_id = 1
+            _ws_send(sock, json.dumps({
+                "id": msg_id,
+                "method": "Runtime.evaluate",
+                "params": {"expression": js, "awaitPromise": True, "returnByValue": True},
+            }))
+            while True:
+                msg = json.loads(_ws_recv(sock))
+                if msg.get("id") != msg_id:
+                    continue
+                val = msg.get("result", {}).get("result", {}).get("value")
+                if isinstance(val, dict) and val.get("ok"):
+                    return int(val["appid"])
+                return None
+    except Exception:
+        return None
+
+
+def add_via_vdf(name: str, exe: str, start_dir: str, icon: str, launch_opts: str) -> int:
+    """Записывает ярлык напрямую в shortcuts.vdf для всех локальных аккаунтов Steam."""
+    userdata = Path.home() / ".local" / "share" / "Steam" / "userdata"
+    if not userdata.is_dir():
+        return 0
+    quoted_exe = f'"{exe}"'
+    quoted_dir = f'"{start_dir}"'
+    updated = 0
+    for user_dir in userdata.iterdir():
+        if not user_dir.is_dir() or not user_dir.name.isdigit():
+            continue
+        cfg_dir = user_dir / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        vdf_path = cfg_dir / "shortcuts.vdf"
+        data = {"shortcuts": {}}
+        if vdf_path.exists():
+            try:
+                with open(vdf_path, "rb") as f:
+                    loaded = vdf.binary_load(f)
+                    if isinstance(loaded, dict) and "shortcuts" in loaded:
+                        data = loaded
+            except Exception:
+                pass
+        shortcuts = data.setdefault("shortcuts", {})
+        if not any(isinstance(v, dict) and v.get("Exe") == quoted_exe for v in shortcuts.values()):
+            idx = str(max([int(k) for k in shortcuts if k.isdigit()], default=-1) + 1)
+            shortcuts[idx] = {
+                "AppName": name,
+                "Exe": quoted_exe,
+                "StartDir": quoted_dir,
+                "icon": icon,
+                "ShortcutPath": "",
+                "LaunchOptions": launch_opts,
+                "IsHidden": 0,
+                "AllowDesktopConfig": 1,
+                "AllowOverlay": 1,
+                "OpenVR": 0,
+                "Devkit": 0,
+                "DevkitGameID": "",
+                "LastPlayTime": 0,
+                "tags": {},
+            }
+            with open(vdf_path, "wb") as f:
+                vdf.binary_dump(data, f)
+        updated += 1
+    return updated
+
+
+def restart_steam_if_running() -> bool:
+    """Перезапускает Steam, сохраняя режим запуска (-silent, -cef-enable-debugging)."""
+    if subprocess.run(["pgrep", "-x", "steam"], capture_output=True).returncode != 0:
+        return False
+
+    ps_out = subprocess.run(["pgrep", "-af", "steam"], capture_output=True, text=True).stdout
+    args = ["/usr/bin/steam"]
+    if "-silent" in ps_out:
+        args.append("-silent")
+    if "-cef-enable-debugging" in ps_out:
+        args.append("-cef-enable-debugging")
+
+    subprocess.run(["/usr/bin/steam", "-shutdown"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(20):
+        if subprocess.run(["pgrep", "-x", "steam"], capture_output=True).returncode != 0:
+            break
+        time.sleep(0.3)
+
+    subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return True
+
+
+def notify(title: str, body: str) -> None:
+    """Показывает системное уведомление KDE."""
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-i", "steam", title, body], check=False)
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        return 1
+    target = Path(sys.argv[1]).resolve()
+    if not target.exists():
+        return 1
+
+    if target.suffix == ".desktop":
+        name, exe, start_dir, icon, launch_opts = parse_desktop(target)
+    else:
+        name = target.stem or target.name
+        exe = str(target)
+        start_dir = str(target.parent)
+        icon = extract_exe_icon(target)
+        launch_opts = ""
+
+    if add_via_cef(name, exe, start_dir, icon, launch_opts):
+        notify("Steam", f"Добавлено в библиотеку (без перезапуска): {name}")
+        return 0
+
+    count = add_via_vdf(name, exe, start_dir, icon, launch_opts)
+    if count == 0:
+        notify("Steam", "Войдите в аккаунт Steam перед добавлением игр.")
+        return 1
+
+    if restart_steam_if_running():
+        notify("Steam", f"Добавлено в библиотеку. Steam перезапущен: {name}")
+    else:
+        notify("Steam", f"Добавлено в библиотеку: {name}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

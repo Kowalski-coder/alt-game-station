@@ -1,0 +1,4 @@
+# Приоритет собственных пакетов ALT Игровая станция (Вариант 3)
+Package: kernel-image-decky kernel-modules-drm-decky kernel-headers-decky kernel-headers-modules-decky alt-handheld-config deckybird
+Pin: origin ""
+Pin-Priority: 1001

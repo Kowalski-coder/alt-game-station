@@ -1,0 +1,9 @@
+#!/bin/sh
+# Запуск Calamares без мигающего окна polkit и с очисткой старых монтирований.
+if [ "$(id -u)" != 0 ]; then
+	exec sudo -n "$0" "${XDG_RUNTIME_DIR:-/run/user/1000}/${WAYLAND_DISPLAY:-wayland-0}"
+fi
+umount -R /tmp/.private/root/calamares-root-* 2>/dev/null || true
+export WAYLAND_DISPLAY="${1:-/run/user/1000/wayland-0}"
+export QT_QPA_PLATFORM=wayland
+exec /usr/bin/calamares

@@ -1,0 +1,3 @@
+# Репозиторий обновлений ALT Игровая станция (Вариант 3)
+rpm https://storage.deckyloader.ru/alt-game-station/repo x86_64 classic
+rpm https://storage.deckyloader.ru/alt-game-station/repo noarch classic

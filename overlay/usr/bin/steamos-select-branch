@@ -1,0 +1,4 @@
+#!/bin/bash
+
+# В ALT Linux не используются каналы обновлений SteamOS
+echo "ALT Sisyphus"

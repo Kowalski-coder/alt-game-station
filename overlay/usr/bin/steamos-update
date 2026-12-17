@@ -1,0 +1,35 @@
+#!/bin/sh
+# Интеграция кнопки «Обновление системы» в Steam Game Mode с alt-system-update.
+# Steam вызывает:
+#   steamos-update --supports-duplicate-detection  -> должен вернуть 0
+#   steamos-update [--enable-duplicate-detection] check -> 0 (есть обновления) или 7 (нет)
+#   steamos-update [--enable-duplicate-detection]       -> установка обновлений
+set -eu
+
+if [ "$(id -u)" != 0 ]; then
+	exec sudo -n "$0" "$@"
+fi
+
+MODE="apply"
+for arg in "$@"; do
+	case "$arg" in
+		--supports-duplicate-detection) exit 0 ;;
+		check) MODE="check" ;;
+	esac
+done
+
+if [ "$MODE" = "check" ]; then
+	mkdir -p /var/cache/apt/archives/partial /var/lib/apt/lists/partial
+	apt-get update -qq >/dev/null 2>&1 || exit 7
+	LATEST_KVER="$(apt-cache showpkg kernel-image-decky 2>/dev/null | sed -n 's/^kernel-image-decky#\([^@]*\)@.*/\1/p' | sort -V | tail -n1 || true)"
+	CUR_KVER="$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' kernel-image-decky 2>/dev/null | sort -V | tail -n1 || true)"
+	if [ -n "$LATEST_KVER" ] && [ "$LATEST_KVER" != "$CUR_KVER" ]; then
+		exit 0
+	fi
+	if LC_ALL=C apt-get -s dist-upgrade 2>/dev/null | grep -qE '^[1-9][0-9]* upgraded|^Inst '; then
+		exit 0
+	fi
+	exit 7
+fi
+
+exec /usr/local/bin/alt-system-update

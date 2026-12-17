@@ -1,0 +1,2 @@
+# Доступ к /dev/i2c-* для активного пользователя (убирает ошибки ddcutil в powerdevil)
+KERNEL=="i2c-[0-9]*", TAG+="uaccess"

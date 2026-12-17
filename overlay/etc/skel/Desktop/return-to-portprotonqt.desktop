@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Return to Gaming Mode
+Name[ru]=Вернуться в игровой режим
+Comment=Switch to PortProtonQt gamescope session
+Comment[ru]=Переключиться в игровой режим PortProtonQt
+Exec=/usr/local/bin/alt-session-select portproton
+Icon=ru.linux_gaming.PortProtonQt
+Terminal=false
+StartupNotify=false

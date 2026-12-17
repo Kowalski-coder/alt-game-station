@@ -1,0 +1,3 @@
+# Восстановление сессии при сбросе видеодрайвера (amdgpu reset)
+ACTION=="change", ENV{DEVNAME}=="/dev/dri/card0", ENV{RESET}=="1", ENV{PID}!="0", RUN+="/bin/kill -9 %E{PID}"
+ACTION=="change", ENV{DEVNAME}=="/dev/dri/card0", ENV{RESET}=="1", ENV{FLAGS}=="1", RUN+="/bin/systemctl restart sddm"

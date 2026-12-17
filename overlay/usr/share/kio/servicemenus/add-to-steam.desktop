@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+MimeType=application/x-desktop;application/x-executable;application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-msdownload;application/vnd.appimage;application/x-shellscript;
+Actions=addToSteam;
+X-KDE-Priority=TopLevel
+
+[Desktop Action addToSteam]
+Name=Add to Steam
+Name[ru]=Добавить в Steam
+Icon=steam
+Exec=/usr/local/bin/alt-add-to-steam %f

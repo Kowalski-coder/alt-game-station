@@ -1,0 +1,3 @@
+#!/bin/sh
+# Совместимость с кнопкой «Вернуться на рабочий стол» в PortProtonQt.
+exec /usr/local/bin/alt-session-select desktop

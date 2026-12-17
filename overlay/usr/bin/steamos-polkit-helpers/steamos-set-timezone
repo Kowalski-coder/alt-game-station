@@ -1,0 +1,13 @@
+#!/bin/sh
+# Устанавливает системный часовой пояс по запросу Steam (через timedatectl).
+set -eu
+
+TZ_VAL="${1:-}"
+[ -n "$TZ_VAL" ] || exit 1
+[ -f "/usr/share/zoneinfo/$TZ_VAL" ] || exit 1
+
+if [ "$(id -u)" -eq 0 ]; then
+	timedatectl set-timezone "$TZ_VAL"
+else
+	sudo -n timedatectl set-timezone "$TZ_VAL" 2>/dev/null || timedatectl set-timezone "$TZ_VAL"
+fi

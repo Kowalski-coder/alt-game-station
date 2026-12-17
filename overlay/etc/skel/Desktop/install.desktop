@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Установить
+Name[ru]=Установить
+Comment=Install the live system to the internal disk
+Comment[ru]=Установка live-системы на диск
+Exec=/usr/local/bin/alt-launch-calamares
+Icon=calamares
+Terminal=false
+Categories=System;

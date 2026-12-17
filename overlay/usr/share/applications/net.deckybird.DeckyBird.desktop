@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DeckyBird
+Name[ru]=DeckyBird
+Comment=Gamepad-friendly browser for handhelds
+Comment[ru]=Браузер для портативных консолей с управлением геймпадом
+Exec=/usr/local/bin/deckybird
+Icon=deckybird
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=false

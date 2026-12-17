@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Switch to Desktop
+Name[ru]=Перейти на рабочий стол
+Comment=Leave Steam Game Mode and open the Plasma desktop
+Comment[ru]=Выйти из игрового режима в рабочий стол Plasma
+Exec=/usr/bin/steamos-session-select desktop
+Icon=preferences-desktop
+Terminal=false
+Categories=System;

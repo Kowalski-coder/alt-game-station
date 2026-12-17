@@ -1,0 +1,17 @@
+.env
+.certs/
+.state/
+base/*.iso
+build-logs/
+out/
+reference/
+kernel-pkg/**/*.rpm
+*.rpm
+*.log
+__pycache__/
+*.pyc
+overlay/etc/skel/.local/share/Steam/*
+!overlay/etc/skel/.local/share/Steam/.cef-enable-remote-debugging
+!overlay/etc/skel/.local/share/Steam/registry.vdf
+overlay/home/deck/.local/share/Steam/
+overlay/opt/deckybird/DeckyBird.AppImage

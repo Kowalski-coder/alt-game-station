@@ -1,0 +1,7 @@
+// Разрешаем пользователям группы wheel сохранять системные Wi-Fi подключения NetworkManager
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

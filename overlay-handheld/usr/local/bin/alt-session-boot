@@ -1,0 +1,22 @@
+#!/bin/sh
+# Запуск сессии на tty1: Game Mode по умолчанию, десктоп — по выбору.
+# Аналог того, как это делает SteamOS: gamescope стартует с чистой tty,
+# без X-сервера, и держит DRM-мастер.
+set -u
+
+MODE="$(cat "$HOME/.config/alt-session" 2>/dev/null || echo gamescope)"
+
+case "$MODE" in
+	plasma|desktop)
+		exec sudo -n systemctl start lightdm
+		;;
+esac
+
+if command -v gamescope-session-plus >/dev/null 2>&1; then
+	gamescope-session-plus steam
+fi
+
+# Game Mode не поднялся — не оставляем пользователя с чёрным экраном
+echo "gamescope не стартовал, переключаюсь в десктоп" >&2
+echo plasma > "$HOME/.config/alt-session"
+exec sudo -n systemctl start lightdm

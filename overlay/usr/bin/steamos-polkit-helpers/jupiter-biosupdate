@@ -1,0 +1,3 @@
+#!/bin/sh
+# Обёртка для вызова обновления BIOS/UEFI через /usr/bin/jupiter-biosupdate.
+exec /usr/bin/jupiter-biosupdate "$@"

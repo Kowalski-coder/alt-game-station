@@ -1,0 +1,61 @@
+# Пакеты, которые удаляются из корня образа после установки пакетов.
+# Удаление пакетное (rpm -e), чтобы обновление ALT не вернуло файлы назад.
+# Порядок важен: сначала метапакеты, потом их бывшие «дети».
+# Проверено: rpm -e --test проходит, rpm -Va --nofiles даёт 0 битых зависимостей.
+
+# portprotonqt оставляем: по просьбе пользователя PortProton Qt должен быть
+# в установленной системе (см. INSTALL-PACKAGES.txt, раздел PortProton).
+
+# gptokeyb заменён на inputplumber (как в SteamOS)
+gptokeyb-handheld-control
+
+# Chromium (вместо него DeckyBird AppImage): ~640 МБ.
+# Библиотеки qt6-webengine НЕ удаляем — их требует plasma-discover.
+chromium
+
+# Метапакеты KDE: тянут лишние приложения, сами не нужны.
+kde
+kde-small
+kde-audio-player-4-qmmp
+kde-video-player-5-haruna
+
+# Лишнее для портативной системы (в SteamOS этого нет или не нужно).
+kcalc
+svgpart
+kolourpaint
+kgpg
+kcharselect
+kfind
+ktimer
+qmmp
+gparted
+cpu-x
+orca
+yelp
+xterm
+alterator-standalone
+installer-distro-regular-stage2
+alterator-notes
+branding-alt-sisyphus-indexhtml
+indexhtml-common
+userpasswd
+userpasswd-common
+altmediawriter
+khelpcenter
+haruna
+kleopatra
+kwalletmanager
+sweeper
+
+# НЕ УДАЛЯТЬ (нужны системе или есть в SteamOS):
+#   dolphin konsole kate kwrite okular ark gwenview filelight spectacle
+#   plasma-systemmonitor kinfocenter kdeconnect partitionmanager
+#   plasma-discover htop btop
+#   vlc-mini — нужен qt6-phonon-backend-3-vlc
+#   milou — требуется plasma-workspace
+#   ibus — требуется gamescope-session-plus (игровой режим)
+#   ibus-dicts — требуется plasma-desktop
+#   pandoc — требуется ripgrep-all, а тот нужен kio-extras
+#   glibc-locales — нужны для ru_RU.UTF-8
+#   polkit-kde-agent xdg-desktop-portal-kde powerdevil kf6-kwallet
+#   kscreen bluedevil kio-extras plasma-pa plasma-nm — системные

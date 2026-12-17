@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Проверяет и обновляет прошивку BIOS/UEFI через fwupd (LVFS).
+set -euo pipefail
+
+if ! command -v fwupdmgr >/dev/null 2>&1; then
+	exit 0
+fi
+
+case "${1:-}" in
+	--check)
+		fwupdmgr get-updates --no-unify >/dev/null 2>&1 || true
+		exit 0
+		;;
+	--auto|*)
+		fwupdmgr refresh --force >/dev/null 2>&1 || true
+		fwupdmgr update -y >/dev/null 2>&1 || true
+		exit 0
+		;;
+esac

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Совместимость со SteamOS: Steam («Переход к рабочему столу») вызывает
+# steamos-session-select [desktop|gamescope].
+exec /usr/local/bin/alt-session-select "${1:-desktop}"

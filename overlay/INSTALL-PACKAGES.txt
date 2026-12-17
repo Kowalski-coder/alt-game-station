@@ -1,0 +1,82 @@
+# Пакеты, которые устанавливаются в образ поверх базового ISO.
+# Читается шагом «4.4/7» в scripts/remaster-iso.sh (apt-get install).
+
+# Графический центр приложений (нужен webengine — он остаётся в списке удаления
+# только для chromium; библиотеки qt6-webengine не удаляются).
+plasma-discover
+
+# Steam из репозитория ALT (клиент скачивается при первом запуске).
+# Предзагруженный ~/.local/share/Steam из образа убран (см. AUTOHANDHELD.md).
+i586-steam
+steam-devices
+
+# Набор приложений рабочего стола как в SteamOS 3.8.
+ark
+gwenview
+okular
+kate
+kwrite
+filelight
+spectacle
+plasma-systemmonitor
+kinfocenter
+kdeconnect
+partitionmanager
+htop
+btop
+xxd
+
+# Приветствие в терминале
+fastfetch
+
+# 32-битные библиотеки Mesa, Vulkan и игровых зависимостей для старых игр
+i586-xorg-dri-radeon
+i586-xorg-dri-intel
+i586-xorg-dri-nouveau
+i586-libGL
+i586-libGLU
+i586-libGLES
+i586-libEGL-mesa
+i586-libGLX-mesa
+i586-libvulkan1
+i586-vulkan-mesa-layers
+i586-libvkd3d1
+i586-libopenal1
+i586-libSDL2
+i586-pipewire-libs
+i586-mangohud
+
+# PortProton Qt — предустановлен в систему (не удаляем из образа)
+portprotonqt
+
+# Как в SteamOS: приоритеты игр, обновление прошивок, защита от OOM
+gamemode
+fwupd
+earlyoom
+
+# Ввод на портативках: inputplumber (как в SteamOS) вместо gptokeyb
+inputplumber
+libspeechd2
+make-initrd-plymouth
+icoextract-thumbnailer
+python3-module-vdf
+
+# Инструменты портативки (из Sisyphus)
+ananicy-cpp
+snapper
+btrfs-assistant
+zram-generator
+
+# Загрузчик для установки системы через Calamares (UEFI + BIOS)
+grub-efi
+grub-pc
+efibootmgr
+
+# Дисплейный менеджер SDDM (как в SteamOS/Bazzite для быстрого переключения режимов)
+sddm
+sddm-theme-breeze
+
+# Flatpak для установки приложений через Discover (Flathub)
+flatpak
+plasma-discover-flatpak
+

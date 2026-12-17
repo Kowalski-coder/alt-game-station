@@ -1,0 +1,23 @@
+#!/bin/sh
+# Пересобирает initrd, если для текущего ядра его нет или он старше vmlinuz.
+# Нужно потому, что ядро deckify поставлено файлами, а не пакетом ALT,
+# и штатные хуки его не знают.
+set -u
+
+LOG=/var/log/alt-initrd-check.log
+exec >>"$LOG" 2>&1
+
+for vmlinuz in /boot/vmlinuz-*; do
+	[ -f "$vmlinuz" ] || continue
+	case "$vmlinuz" in
+		*.old|*.bak) continue ;;
+	esac
+	ver="${vmlinuz#/boot/vmlinuz-}"
+	initrd="/boot/initrd-${ver}.img"
+	if [ -f "$initrd" ] && [ "$initrd" -nt "$vmlinuz" ]; then
+		echo "initrd для $ver актуален"
+		continue
+	fi
+	echo "пересобираю initrd для $ver"
+	make-initrd -k "$ver" || echo "make-initrd завершился с ошибкой"
+done

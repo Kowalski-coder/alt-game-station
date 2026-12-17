@@ -1,0 +1,13 @@
+#!/bin/sh
+# Calamares: перед mount освобождаем автомонтированные съёмные разделы.
+# Если целевой раздел занят, mount возвращает ошибку, а следом
+# btrfs subvolume create выбрасывает исключение Python.
+if command -v udevadm >/dev/null 2>&1; then
+	udevadm settle 2>/dev/null || true
+fi
+sleep 1
+for m in /run/media/*/* /media/*; do
+	[ -e "$m" ] || continue
+	umount "$m" 2>/dev/null || umount -l "$m" 2>/dev/null || true
+done
+exit 0
