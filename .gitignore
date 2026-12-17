@@ -2,6 +2,7 @@
 .certs/
 .state/
 base/*.iso
+base/portprotonqt/
 build-logs/
 out/
 reference/

@@ -126,6 +126,12 @@ if [ -d /work/overlay ]; then
 	# служебные списки — не часть образа
 	rm -f "$R/INSTALL-PACKAGES.txt" "$R/REMOVE-PACKAGES.txt" "$R/REMOVE.txt"
 fi
+if [ -d /work/base/portprotonqt ]; then
+	log "4.51/7 копирование предзагруженных префиксов и Proton (PortProtonQt)"
+	mkdir -p "$R/etc/skel/PortProtonQt" "$R/home/deck/PortProtonQt"
+	cp -a /work/base/portprotonqt/. "$R/etc/skel/PortProtonQt/"
+	cp -a /work/base/portprotonqt/. "$R/home/deck/PortProtonQt/"
+fi
 if ls /work/out/rpms/alt-handheld-config-*.rpm >/dev/null 2>&1; then
 	cp /work/out/rpms/alt-handheld-config-*.rpm "$R/tmp/"
 	chroot "$R" /bin/sh -c 'rpm -Uvh --replacefiles --nodeps /tmp/alt-handheld-config-*.rpm && rm -f /tmp/alt-handheld-config-*.rpm'

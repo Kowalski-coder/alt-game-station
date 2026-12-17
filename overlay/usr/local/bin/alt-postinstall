@@ -164,6 +164,9 @@ GRUBEOF
 	if [ -f /etc/skel/.config/PortProtonQt.conf ] && [ -d "/home/$TARGET_USER" ]; then
 		mkdir -p "/home/$TARGET_USER/.config" "/home/$TARGET_USER/PortProtonQt"
 		sed "s|/home/deck/|/home/$TARGET_USER/|g" /etc/skel/.config/PortProtonQt.conf > "/home/$TARGET_USER/.config/PortProtonQt.conf"
+		if [ "$TARGET_USER" != "deck" ] && [ -d "/home/$TARGET_USER/PortProtonQt/data" ]; then
+			find "/home/$TARGET_USER/PortProtonQt" -maxdepth 4 -type f \( -name "*.reg" -o -name "*.conf" -o -name "*.ini" \) -exec sed -i "s|/home/deck/|/home/$TARGET_USER/|g" {} + 2>/dev/null || true
+		fi
 		chown -R "$TARGET_USER:$TARGET_USER" "/home/$TARGET_USER/.config/PortProtonQt.conf" "/home/$TARGET_USER/PortProtonQt" 2>/dev/null || true
 	fi
 	if [ -f /etc/skel/.config/fastfetch/config.jsonc ] && [ -d "/home/$TARGET_USER" ]; then
