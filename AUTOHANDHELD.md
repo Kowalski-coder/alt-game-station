@@ -195,11 +195,6 @@ podman run --rm --privileged \
 - настроена чистая загрузка и смена режимов: родной логотип BIOS (`UseFirmwareBackground=true`), `video=eDP-1:panel_orientation=right_side_up`, `alt-quiet-shutdown.service`, `no-retain-splash.conf`;
 - в `remaster-iso.sh` добавлен `apt-get dist-upgrade` перед установкой пакетов, в `INSTALL-PACKAGES.txt` добавлены 32-битные библиотеки Mesa, Vulkan и `i586-mangohud`.
 
-Открытые задачи:
-1. Добавить поддержку загрузчика `limine` со снимками BTRFS (при необходимости).
-2. Настроить подпись ядра для Secure Boot.
-3. Собрать `scx-scheds` (планировщик LAVD) при необходимости.
-
 ---
 
 ## 11. Файлы проекта
