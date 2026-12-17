@@ -79,4 +79,5 @@ sddm-theme-breeze
 # Flatpak для установки приложений через Discover (Flathub)
 flatpak
 plasma-discover-flatpak
+pkexec
 
