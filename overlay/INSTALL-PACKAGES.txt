@@ -89,4 +89,8 @@ kdegraphics-thumbnailers
 winetricks
 cabextract
 mesa-demos
+gst-plugins-good1.0
+gst-plugins-ugly1.0
+kio-admin
+gtk-theme-breeze
 
