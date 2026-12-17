@@ -81,3 +81,12 @@ flatpak
 plasma-discover-flatpak
 pkexec
 
+# Архивы, миниатюры Dolphin, AppImage и утилиты Wine/OpenGL
+7-zip
+fuse
+ffmpegthumbs
+kdegraphics-thumbnailers
+winetricks
+cabextract
+mesa-demos
+
