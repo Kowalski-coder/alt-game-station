@@ -221,7 +221,7 @@ umount "$R/sys" 2>/dev/null || true
 umount "$R/proc" 2>/dev/null || true
 
 log "6/7 упаковка squashfs"
-mksquashfs "$R" "$WORKDIR/live.new" -comp xz -Xbcj x86 -b 1048576 -noappend -processors "$(nproc)" > "$WORKDIR/mksquash.log" 2>&1
+mksquashfs "$R" "$WORKDIR/live.new" -comp zstd -Xcompression-level 15 -b 1048576 -noappend -processors "$(nproc)" > "$WORKDIR/mksquash.log" 2>&1
 
 log "7/7 сборка гибридного ISO"
 TREE="$WORKDIR/tree"

@@ -40,7 +40,7 @@
 
 - **Файловая система установки:** `/` в `btrfs` (субтома `@` и `@home`, снимки `snapper`), `zram` (`min(ram / 2, 8192)` с `zstd`).
 - **Загрузчик LiveCD:** GRUB2 (UEFI + BIOS) и Syslinux (`isolinux.cfg`), гибридный образ (`xorriso -as mkisofs -iso-level 3`).
-- **Сжатие корня:** SquashFS (`-comp xz -Xbcj x86 -b 1048576`).
+- **Сжатие корня:** SquashFS (`-comp zstd -Xcompression-level 15 -b 1048576`).
 - **Сетевое зеркало сборки:** `https://mirror.yandex.ru/altlinux` (или `https://ftp.altlinux.org/pub/distributions/ALTLinux`).
 
 ---
@@ -193,7 +193,9 @@ podman run --rm --privileged \
 - включены иконки `.exe` (`icoextract-thumbnailer` + `windowsexethumbnail` в `kdeglobals`) и русифицированный `fastfetch` с возрастом ОС, аптаймом и датой обновления;
 - добавлены оптимизации: `90-wifi-hardening`, `alt-fix-sleep-lag`, `99-alt-gaming.rules`, `alt-power-profile` (`default` ASPM), `60-nofile.conf` (`1048576`), `blacklist-watchdog.conf`, `50-size-limit.conf`, `40-hpet-permissions.rules`, `zswap.conf`;
 - настроена чистая загрузка и смена режимов: родной логотип BIOS (`UseFirmwareBackground=true`), `video=eDP-1:panel_orientation=right_side_up`, `alt-quiet-shutdown.service`, `no-retain-splash.conf`;
-- в `remaster-iso.sh` добавлен `apt-get dist-upgrade` перед установкой пакетов, в `INSTALL-PACKAGES.txt` добавлены 32-битные библиотеки Mesa, Vulkan и `i586-mangohud`.
+- в `remaster-iso.sh` добавлен `apt-get dist-upgrade` перед установкой пакетов, в `INSTALL-PACKAGES.txt` добавлены 32-битные библиотеки Mesa, Vulkan, `i586-mangohud`, `pkexec`, `fuse`, `ffmpegthumbs`, `kdegraphics-thumbnailers`, `winetricks`, `cabextract`, `mesa-demos`, `gst-plugins-good1.0`, `gst-plugins-ugly1.0`, `kio-admin`, `gtk-theme-breeze`;
+- в `base/portprotonqt/` подготовлены офлайн-данные `PortProtonQt` (`PROTON_LG_10-30`, префиксы `DEFAULT` и `DOTNET`, рантаймы), которые `remaster-iso.sh` копирует в образ, а `alt-postinstall` адаптирует под имя пользователя;
+- в `remaster-iso.sh` сжатие SquashFS переведено на `zstd` (`-comp zstd -Xcompression-level 15 -b 1048576`) для стабильной и быстрой упаковки больших образов.
 
 ---
 
